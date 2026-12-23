@@ -50,16 +50,34 @@ $('sen').maxLength=3000;$('sen').rows=5;
 const note=m=>$('note').textContent=m;
 let prev=null;
 const again=btn('🔈 Urdu suno',()=>prev&&speakUrdu(...prev,note));again.hidden=true;$('mean').after(again);
-$('sen').oninput=()=>{$('out').textContent='';note('');again.hidden=true};
+/* likhte hi tarjuma + har word ka meaning */
+const list=el('p');list.style.cssText='color:var(--ink);white-space:pre-line';$('out').after(list);
+let timer;
+async function meanings(t){
+ const dict={};
+ DATA.flat().forEach(([e,u])=>dict[e.toLowerCase()]=u);
+ Object.entries(FORMS).forEach(([base,f])=>f.forEach(x=>dict[x]=dict[x]||dict[base.toLowerCase()]));
+ const lines=[];
+ for(const w of [...new Set(t.toLowerCase().match(/[a-z']+/g)||[])].slice(0,30)){
+  let u=dict[w];
+  if(!u)try{u=await translate(w,'ur')}catch(e){u='meaning nahi mila'}
+  if($('sen').value.trim()!==t)return;
+  lines.push(`${w} = \u2067${u}\u2069`);list.textContent=lines.join('\n');
+ }
+}
+async function show(speak){
+ const t=$('sen').value.trim();if(!t)return;
+ again.hidden=true;list.textContent='';note('Tarjuma ho raha hai...');
+ try{
+  const u=await translate(t,'ur');if($('sen').value.trim()!==t)return;
+  $('out').textContent=u;note('Urdu matlab:');prev=[u,t];again.hidden=false;
+  if(speak)speakUrdu(u,t,note);
+ }catch(e){note('Poora tarjuma nahi mila. Internet check karein.')}
+ meanings(t);
+}
+$('sen').oninput=()=>{clearTimeout(timer);$('out').textContent='';list.textContent='';note('');again.hidden=true;timer=setTimeout(()=>show(false),1500)};
+$('mean').onclick=()=>{clearTimeout(timer);if(text())show(true)};
 $('hear').onclick=()=>{const t=text();if(!t)return;if(S.mute)return note('Voice Off hai.');try{speechSynthesis.cancel();talk(t,'en-US')}catch(e){note('Voice dastiyab nahi.')}};
-$('mean').onclick=async()=>{
- const t=text();if(!t)return;
- $('mean').disabled=true;again.hidden=true;$('out').textContent='';note('Matlab dhoonda ja raha hai...');
- try{const u=await translate(t,'ur');if($('sen').value.trim()===t){$('out').textContent=u;note('Urdu matlab:');prev=[u,t];again.hidden=false;speakUrdu(u,t,note)}}
- catch(e){note('Tarjuma nahi mila. Internet check karein ya baad mein koshish karein.')}
- $('mean').disabled=false;
-};
-
 /* grammar samjhane ka behtar style */
 const oldG=gLesson;
 gLesson=i=>{oldG(i);const box=app.querySelector('.box');box.querySelectorAll('h3').forEach((h,k)=>{const c=el('div','tip');h.before(c);h.textContent=['💡','🎯','📍','🧩','✏️','⚠️'][k]+' '+h.textContent;c.append(h,c.nextElementSibling)});box.append(btn('🔊 Misaal suno',()=>say(G[i].e)))};
